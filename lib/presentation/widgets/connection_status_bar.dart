@@ -144,14 +144,14 @@ class ConnectionStatusBar extends ConsumerWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Cấu hình IP / Port',
+                tooltip: 'Dò & Cấu hình Bluetooth HC-06',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                 onPressed: () => ConnectionConfigDialog.show(context),
                 icon: const Icon(
-                  Icons.tune,
+                  Icons.bluetooth_searching,
                   size: 19,
-                  color: AppColors.textSecondary,
+                  color: AppColors.waterBlue,
                 ),
               ),
               const SizedBox(width: 4),

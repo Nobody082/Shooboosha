@@ -7,8 +7,8 @@ import '../../domain/entities/vehicle_command.dart';
 import '../../domain/repositories/vehicle_transport.dart';
 import '../protocol/shooboosha_protocol.dart';
 
-/// Simulates the exact ESP-01 `ESP8266WebServer` + Arduino Uno RoverKit outputs
-/// (`0|...` / `1|...` + 8 rolling Serial log lines) for hardware-free testing.
+/// Simulates the exact Arduino Uno R3 (`uno_r3_robot.ino`) UART outputs over HC-06
+/// (`DATA|FLAME=...,SMOKE=...,DIST=...` + compact status logs) for hardware-free testing.
 class MockVehicleTransport implements VehicleTransport {
   final StreamController<TransportEvent> _eventController =
       StreamController<TransportEvent>.broadcast();
@@ -18,12 +18,16 @@ class MockVehicleTransport implements VehicleTransport {
 
   OperatingMode _mode = OperatingMode.manual;
   bool _pumpState = false;
+  bool _buzzerMuted = false;
   bool _isDanger = false;
   int _servoAngle = AppConstants.defaultNozzleAngle;
-  String _latestAlert = 'Hệ thống sẵn sàng (Chế độ Thủ công)';
+  int _flameVal = 960;
+  int _smokeVal = 180;
+  int _distCm = 85;
+  String _latestAlert = '=== ROBOT SAN SANG (M/A/W) ===';
   final List<String> _logs = <String>[
-    '=== ROBOT CUU HOA SAN SANG (THUAT TOAN ROVERKIT) ===',
-    'Lenh: M (Thu cong) | A (Tu dong) | W (Truc chien)',
+    '=== ROBOT SAN SANG (M/A/W) ===',
+    '[BT] Heartbeat ON',
   ];
   int _tick = 0;
 
@@ -49,11 +53,12 @@ class MockVehicleTransport implements VehicleTransport {
 
   void _addArduinoLog(String line) {
     _latestAlert = line;
-    if (line.contains('CANH BAO') ||
-        line.contains('KHAN CAP') ||
-        line.contains('HANH DONG')) {
+    if (line.contains('[FIRE') ||
+        line.contains('[SMOKE]') ||
+        line.contains('[STANDBY]') ||
+        line.contains('Phun dap lua')) {
       _isDanger = true;
-    } else if (line.contains('HOAN TAT') || line.contains('[MODE]')) {
+    } else if (line.contains('[OK] Da tat lua') || line.contains('[MODE]')) {
       _isDanger = false;
     }
 
@@ -71,20 +76,35 @@ class MockVehicleTransport implements VehicleTransport {
 
     if (_mode == OperatingMode.standby && _tick % 6 == 4) {
       _mode = OperatingMode.auto;
-      _addArduinoLog('[KHAN CAP] Phat hien KHOI/LUA! Chuyen sang TU DONG!');
+      _flameVal = 310;
+      _smokeVal = 620;
+      _distCm = 38;
+      _addArduinoLog('[STANDBY] Phat hien canh bao -> AUTO');
     } else if (_mode == OperatingMode.auto) {
       final phase = _tick % 8;
       if (phase == 2) {
-        _addArduinoLog('[SCAN] Trai: 68cm | Phai: 34cm');
+        _flameVal = 940;
+        _smokeVal = 195;
+        _distCm = 42;
       } else if (phase == 4) {
-        _addArduinoLog('[CANH BAO] Phat hien lua tai goc 90 do!');
+        _flameVal = 280;
+        _smokeVal = 240;
+        _distCm = 28;
+        _addArduinoLog('[FIRE] Goc 90');
       } else if (phase == 5) {
         _pumpState = true;
-        _addArduinoLog('[HANH DONG] Dang phun nuoc dap lua...');
+        _flameVal = 320;
+        _distCm = 24;
+        _addArduinoLog('[PUMP] Phun dap lua...');
       } else if (phase == 7) {
         _pumpState = false;
-        _addArduinoLog('[HOAN TAT] Da dap tat lua! Tiep tuc ra soat...');
+        _flameVal = 955;
+        _smokeVal = 175;
+        _distCm = 120;
+        _addArduinoLog('[OK] Da tat lua');
       }
+    } else {
+      _distCm = 60 + (_tick % 5) * 15;
     }
 
     _emitStatusSnapshot();
@@ -95,7 +115,8 @@ class MockVehicleTransport implements VehicleTransport {
       return;
     }
     final buffer = StringBuffer()
-      ..writeln('${_isDanger ? "1|" : "0|"}$_latestAlert');
+      ..writeln('${_isDanger ? "1|" : "0|"}$_latestAlert')
+      ..writeln('DATA|FLAME=$_flameVal,SMOKE=$_smokeVal,DIST=$_distCm');
     for (final line in _logs) {
       buffer.writeln(line);
     }
@@ -115,11 +136,12 @@ class MockVehicleTransport implements VehicleTransport {
       case SetModeCommand(:final mode):
         _mode = mode;
         _pumpState = false;
+        _flameVal = 960;
+        _smokeVal = 180;
         final msg = switch (mode) {
-          OperatingMode.manual => '[MODE] Che do THU CONG (Manual)',
-          OperatingMode.auto =>
-            '[MODE] Che do TU DONG ra phong (Auto - RoverKit)',
-          OperatingMode.standby => '[MODE] Che do TRUC CHIEN (Standby)',
+          OperatingMode.manual => '[MODE] THU CONG',
+          OperatingMode.auto => '[MODE] TU DONG',
+          OperatingMode.standby => '[MODE] TRUC CHIEN',
         };
         _addArduinoLog(msg);
         _emitStatusSnapshot();
@@ -128,7 +150,8 @@ class MockVehicleTransport implements VehicleTransport {
         if (_mode == OperatingMode.manual &&
             direction == MoveDirection.forward &&
             _tick % 3 == 0) {
-          _addArduinoLog('[CANH BAO] Phat hien lua tai goc $_servoAngle do!');
+          _flameVal = 320;
+          _addArduinoLog('[FIRE] Goc $_servoAngle');
           _emitStatusSnapshot();
         }
 
@@ -138,11 +161,11 @@ class MockVehicleTransport implements VehicleTransport {
       case TogglePumpCommand():
         if (_mode == OperatingMode.manual) {
           _pumpState = !_pumpState;
-          _addArduinoLog(
-            _pumpState ? '[PUMP] Bat bom nuoc' : '[PUMP] Tat bom nuoc',
-          );
+          _addArduinoLog(_pumpState ? '[PUMP] ON' : '[PUMP] OFF');
           if (_pumpState && _isDanger) {
-            _addArduinoLog('[HOAN TAT] Da dap tat lua! Tiep tuc ra soat...');
+            _flameVal = 950;
+            _smokeVal = 180;
+            _addArduinoLog('[OK] Da tat lua');
           }
           _emitStatusSnapshot();
         }
@@ -150,10 +173,21 @@ class MockVehicleTransport implements VehicleTransport {
       case SetNozzleAngleCommand(:final angleDegrees):
         if (_mode == OperatingMode.manual) {
           _servoAngle = angleDegrees.clamp(0, 180);
-          _addArduinoLog('[SERVO] Goc voi phun: $_servoAngle');
+          _addArduinoLog('[SERVO] $_servoAngle');
           _emitStatusSnapshot();
         }
 
+      case ToggleBuzzerMuteCommand():
+        _buzzerMuted = !_buzzerMuted;
+        _addArduinoLog(_buzzerMuted ? '[BUZZER] MUTE' : '[BUZZER] ON');
+        _emitStatusSnapshot();
+
+      case HeartbeatCommand():
+        if (!_eventController.isClosed) {
+          _eventController.add(const HeartbeatAckEvent());
+        }
+
+      case RequestSensorInfoCommand():
       case QueryStatusCommand():
         _emitStatusSnapshot();
     }

@@ -6,7 +6,6 @@ import '../providers/vehicle_providers.dart';
 import 'actuator_controls_panel.dart';
 import 'connection_status_bar.dart';
 import 'fire_alert_banner.dart';
-import 'sliders_panel.dart';
 import 'telemetry_panel.dart';
 import 'virtual_joystick.dart';
 
@@ -98,7 +97,7 @@ class LandscapeCockpitLayout extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                // Right Thumb Zone: Nozzle Servo [V] + Pump [P] + Emergency Stop [S]
+                // Right Thumb Zone: Pump [P] + Emergency Stop [S] + Buzzer [Z]
                 Expanded(
                   flex: 32,
                   child: Center(
@@ -107,23 +106,16 @@ class LandscapeCockpitLayout extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          NozzleControlCard(
-                            compact: true,
-                            enabled: state.canControlManualActuators,
-                            angleDegrees: state.targetNozzleAngle,
-                            onChanged: (deg) => notifier.setNozzleAngle(deg),
-                            onChangeEnd: (deg) =>
-                                notifier.setNozzleAngle(deg, immediate: true),
-                          ),
-                          const SizedBox(height: 8),
                           ActuatorControlsPanel(
                             verticalLayout: true,
                             canControlManual: state.canControlManualActuators,
                             canEmergencyStop: state.canEmergencyStop,
                             isManualMode: state.isManualMode,
                             pumpActive: state.telemetry.pumpActive,
+                            buzzerMuted: state.telemetry.buzzerMuted,
                             onTogglePump: notifier.togglePump,
                             onEmergencyStop: notifier.emergencyStop,
+                            onToggleBuzzerMute: notifier.toggleBuzzerMute,
                           ),
                         ],
                       ),

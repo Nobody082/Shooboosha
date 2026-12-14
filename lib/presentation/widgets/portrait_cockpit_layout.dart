@@ -6,7 +6,6 @@ import '../providers/vehicle_providers.dart';
 import 'actuator_controls_panel.dart';
 import 'connection_status_bar.dart';
 import 'fire_alert_banner.dart';
-import 'sliders_panel.dart';
 import 'telemetry_panel.dart';
 import 'virtual_joystick.dart';
 
@@ -26,7 +25,7 @@ class PortraitCockpitLayout extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isShortPortrait = constraints.maxHeight < 740;
+        final isShortPortrait = constraints.maxHeight < 640;
 
         final topControls = Column(
           mainAxisSize: MainAxisSize.min,
@@ -52,21 +51,15 @@ class PortraitCockpitLayout extends ConsumerWidget {
               onModeSelected: notifier.setOperatingMode,
             ),
             const SizedBox(height: 8),
-            NozzleControlCard(
-              enabled: state.canControlManualActuators,
-              angleDegrees: state.targetNozzleAngle,
-              onChanged: (deg) => notifier.setNozzleAngle(deg),
-              onChangeEnd: (deg) =>
-                  notifier.setNozzleAngle(deg, immediate: true),
-            ),
-            const SizedBox(height: 8),
             ActuatorControlsPanel(
               canControlManual: state.canControlManualActuators,
               canEmergencyStop: state.canEmergencyStop,
               isManualMode: state.isManualMode,
               pumpActive: state.telemetry.pumpActive,
+              buzzerMuted: state.telemetry.buzzerMuted,
               onTogglePump: notifier.togglePump,
               onEmergencyStop: notifier.emergencyStop,
+              onToggleBuzzerMute: notifier.toggleBuzzerMute,
             ),
             const SizedBox(height: 8),
             ArduinoLogCard(

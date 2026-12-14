@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/entities/telemetry_data.dart';
 
@@ -20,17 +21,23 @@ class TelemetryPanel extends StatelessWidget {
     final (IconData sensorIcon, Color sensorColor, String sensorValue) =
         _resolveFireSmokeVisual();
 
-    final scanValue = !isConnected
+    final distValue = !isConnected
         ? '--'
         : (telemetry.hasScanReading
               ? telemetry.scanDisplay
               : 'Đầu dò ${telemetry.nozzleAngle}°');
 
+    final distColor = !isConnected
+        ? AppColors.textSecondary
+        : (telemetry.isObstacleNear
+              ? AppColors.warningAmber
+              : AppColors.textPrimary);
+
     final pumpColor = isConnected && telemetry.pumpActive
         ? AppColors.waterBlue
         : AppColors.textSecondary;
 
-    return Row(
+    final tilesRow = Row(
       children: [
         Expanded(
           child: _MetricTile(
@@ -48,13 +55,13 @@ class TelemetryPanel extends StatelessWidget {
             compact: compact,
             icon: Icons.radar,
             iconColor: isConnected
-                ? AppColors.autoCyan
+                ? (telemetry.isObstacleNear
+                      ? AppColors.warningAmber
+                      : AppColors.autoCyan)
                 : AppColors.textSecondary,
-            label: 'Radar',
-            value: scanValue,
-            valueColor: isConnected
-                ? AppColors.textPrimary
-                : AppColors.textSecondary,
+            label: 'Khoảng cách',
+            value: distValue,
+            valueColor: distColor,
           ),
         ),
         const SizedBox(width: 8),
@@ -70,6 +77,59 @@ class TelemetryPanel extends StatelessWidget {
                 ? '--'
                 : (telemetry.pumpActive ? 'Bật' : 'Tắt'),
             valueColor: pumpColor,
+          ),
+        ),
+      ],
+    );
+
+    if (!isConnected || !telemetry.hasLiveSensors) {
+      return tilesRow;
+    }
+
+    final flameDanger =
+        telemetry.flameValue != null &&
+        telemetry.flameValue! < AppConstants.flameThreshold;
+    final smokeDanger =
+        telemetry.smokeValue != null &&
+        telemetry.smokeValue! > AppConstants.smokeThreshold;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tilesRow,
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 10,
+            vertical: compact ? 4 : 5,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _SensorReadoutChip(
+                label: 'Lửa',
+                value: telemetry.flameValue?.toString() ?? '--',
+                highlightColor: flameDanger ? AppColors.fireRed : null,
+              ),
+              _SensorReadoutChip(
+                label: 'Khói',
+                value: telemetry.smokeValue?.toString() ?? '--',
+                highlightColor: smokeDanger ? AppColors.warningAmber : null,
+              ),
+              _SensorReadoutChip(
+                label: 'Còi',
+                value: telemetry.buzzerMuted ? 'Tắt' : 'Bật',
+                highlightColor: telemetry.buzzerMuted
+                    ? AppColors.textMuted
+                    : AppColors.connectedGreen,
+              ),
+            ],
           ),
         ),
       ],
@@ -108,9 +168,9 @@ class ArduinoLogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = !isConnected
-        ? 'Chờ dữ liệu Serial từ Arduino Uno...'
+        ? 'Chờ dữ liệu Serial từ Arduino Uno (HC-06)...'
         : (logLines.isEmpty
-              ? 'Đã kết nối ESP-01. Chờ bản tin mới từ Arduino...'
+              ? 'Đã kết nối Bluetooth HC-06. Chờ bản tin mới từ Arduino...'
               : logLines.reversed.take(4).toList().reversed.join('\n'));
 
     return Container(
@@ -201,6 +261,42 @@ class _MetricTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SensorReadoutChip extends StatelessWidget {
+  const _SensorReadoutChip({
+    required this.label,
+    required this.value,
+    this.highlightColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: highlightColor ?? AppColors.textPrimary,
+          ),
+        ),
+      ],
     );
   }
 }

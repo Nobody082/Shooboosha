@@ -169,4 +169,28 @@ void main() {
     expect(state.connection.isError, isTrue);
     expect(state.canControlManualActuators, isFalse);
   });
+
+  test('supports buzzer mute (Z) in all modes and sensor info request (I)', () async {
+    final notifier = container.read(vehicleControllerProvider.notifier);
+    await notifier.connect();
+    fakeTransport.sentCommands.clear();
+
+    // Switch to AUTO mode, then toggle buzzer mute (allowed even in AUTO)
+    notifier.setOperatingMode(OperatingMode.auto);
+    notifier.toggleBuzzerMute();
+    expect(
+      container.read(vehicleControllerProvider).telemetry.buzzerMuted,
+      isTrue,
+    );
+    expect(
+      fakeTransport.sentCommands,
+      contains(const ToggleBuzzerMuteCommand()),
+    );
+
+    notifier.requestSensorInfo();
+    expect(
+      fakeTransport.sentCommands.last,
+      const RequestSensorInfoCommand(),
+    );
+  });
 }

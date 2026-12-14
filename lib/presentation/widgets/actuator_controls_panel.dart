@@ -126,6 +126,8 @@ class ActuatorControlsPanel extends StatelessWidget {
     required this.pumpActive,
     required this.onTogglePump,
     required this.onEmergencyStop,
+    this.buzzerMuted = false,
+    this.onToggleBuzzerMute,
     this.verticalLayout = false,
   });
 
@@ -135,6 +137,8 @@ class ActuatorControlsPanel extends StatelessWidget {
   final bool pumpActive;
   final VoidCallback onTogglePump;
   final VoidCallback onEmergencyStop;
+  final bool buzzerMuted;
+  final VoidCallback? onToggleBuzzerMute;
   final bool verticalLayout;
 
   @override
@@ -161,6 +165,18 @@ class ActuatorControlsPanel extends StatelessWidget {
       onPressed: onEmergencyStop,
     );
 
+    final muteButton = onToggleBuzzerMute == null
+        ? null
+        : _TacticalActionButton(
+            enabled: canEmergencyStop,
+            active: buzzerMuted,
+            activeColor: AppColors.warningAmber,
+            activeBg: AppColors.warningAmber.withValues(alpha: 0.22),
+            icon: buzzerMuted ? Icons.volume_off : Icons.volume_up_outlined,
+            label: buzzerMuted ? 'TẮT CÒI' : 'CÒI [Z]',
+            onPressed: onToggleBuzzerMute!,
+          );
+
     if (verticalLayout) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,7 +184,16 @@ class ActuatorControlsPanel extends StatelessWidget {
         children: [
           SizedBox(height: 52, child: pumpButton),
           const SizedBox(height: 8),
-          SizedBox(height: 48, child: stopButton),
+          if (muteButton != null)
+            Row(
+              children: [
+                Expanded(flex: 3, child: SizedBox(height: 48, child: stopButton)),
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: SizedBox(height: 48, child: muteButton)),
+              ],
+            )
+          else
+            SizedBox(height: 48, child: stopButton),
         ],
       );
     }
@@ -178,6 +203,10 @@ class ActuatorControlsPanel extends StatelessWidget {
         Expanded(flex: 3, child: SizedBox(height: 50, child: pumpButton)),
         const SizedBox(width: 8),
         Expanded(flex: 2, child: SizedBox(height: 50, child: stopButton)),
+        if (muteButton != null) ...[
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: SizedBox(height: 50, child: muteButton)),
+        ],
       ],
     );
   }

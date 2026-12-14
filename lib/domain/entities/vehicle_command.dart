@@ -58,7 +58,7 @@ final class SetNozzleAngleCommand extends VehicleCommand {
   int get hashCode => angleDegrees.hashCode;
 }
 
-/// Sends 'M' (Manual), 'A' (Auto RoverKit), or 'W' (Standby Trực chiến).
+/// Sends 'M' (Manual), 'A' (Auto Zic-zac), or 'W' (Standby Trực chiến).
 final class SetModeCommand extends VehicleCommand {
   const SetModeCommand(this.mode);
 
@@ -70,6 +70,42 @@ final class SetModeCommand extends VehicleCommand {
 
   @override
   int get hashCode => mode.hashCode;
+}
+
+/// Sends 'H' heartbeat every ~450ms so Arduino HC-06 watchdog knows link is alive.
+final class HeartbeatCommand extends VehicleCommand {
+  const HeartbeatCommand();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is HeartbeatCommand;
+
+  @override
+  int get hashCode => (HeartbeatCommand).hashCode;
+}
+
+/// Sends 'I' to request an immediate `DATA|FLAME=...,SMOKE=...,DIST=...` snapshot.
+final class RequestSensorInfoCommand extends VehicleCommand {
+  const RequestSensorInfoCommand();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is RequestSensorInfoCommand;
+
+  @override
+  int get hashCode => (RequestSensorInfoCommand).hashCode;
+}
+
+/// Sends 'Z' to toggle buzzer mute state (`buzzerMuted`) on Arduino.
+final class ToggleBuzzerMuteCommand extends VehicleCommand {
+  const ToggleBuzzerMuteCommand();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is ToggleBuzzerMuteCommand;
+
+  @override
+  int get hashCode => (ToggleBuzzerMuteCommand).hashCode;
 }
 
 /// Triggers an immediate HTTP `/status` fetch.

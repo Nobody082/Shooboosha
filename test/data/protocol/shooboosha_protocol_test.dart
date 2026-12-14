@@ -61,6 +61,22 @@ void main() {
         ),
         'V180',
       );
+      expect(
+        ShoobooshaProtocol.serializeCommandToken(const HeartbeatCommand()),
+        'H',
+      );
+      expect(
+        ShoobooshaProtocol.serializeCommandToken(
+          const RequestSensorInfoCommand(),
+        ),
+        'I',
+      );
+      expect(
+        ShoobooshaProtocol.serializeCommandToken(
+          const ToggleBuzzerMuteCommand(),
+        ),
+        'Z',
+      );
     });
 
     test('maps 2D joystick vectors into F / B / L / R / none cleanly', () {
